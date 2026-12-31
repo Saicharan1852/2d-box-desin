@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corrugated CAD Studio — 1:1 RSC Dieline &amp; 3D Fold</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-2: #1a2234;
+      --border: #263147;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.25);
+      --emerald: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      height: 58px;
+      background: linear-gradient(180deg, #151d2e 0%, #111827 100%);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      flex-shrink: 0;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: grid; place-items: center;
+      font-size: 16px;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+    .brand-text h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand-text span { font-size: 11px; color: var(--muted); display: block; }
+
+    .mode-switch {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 3px;
+      border-radius: 9px;
+      display: flex;
+      gap: 4px;
+    }
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .mode-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 8px var(--accent-glow);
+    }
+
+    .actions { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { border-color: #475569; background: #232d45; }
+    .btn-pdf { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-pdf:hover { background: #2563eb; }
+    .btn-dxf { background: var(--emerald); border-color: var(--emerald); color: #022c22; }
+    .btn-dxf:hover { filter: brightness(1.08); }
+
+    .workspace { display: flex; flex: 1; overflow: hidden; }
+    aside {
+      width: 336px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; }
+    .card-head h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .pill {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      font-weight: 600;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 11.5px; color: #cbd5e1; font-weight: 500; }
+    input[type="number"], input[type="text"], select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 12.5px;
+      width: 100%;
+      transition: 0.15s;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px;
+    }
+    .kpi .k-label { font-size: 10.5px; color: var(--muted); }
+    .kpi .k-val { font-size: 12.5px; font-weight: 700; margin-top: 2px; color: #f8fafc; }
+
+    .legend {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+    .legend-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #cbd5e1; }
+    .line-swatch { width: 22px; height: 2.5px; border-radius: 2px; }
+
+    main { flex: 1; position: relative; overflow: hidden; background: #ffffff; }
+    #view-2d, #view-3d { position: absolute; inset: 0; }
+    #view-2d { background: #ffffff; cursor: grab; }
+    #view-2d:active { cursor: grabbing; }
+    #view-2d svg { width: 100%; height: 100%; display: block; user-select: none; }
+    #view-3d { display: none; background: radial-gradient(circle at center, #1e293b 0%, #0b0f19 100%); }
+
+    .hud-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: #e2e8f0;
+      z-index: 10;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    }
+    .hud-bar input[type="range"] { width: 150px; accent-color: var(--accent); cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">📦</div>
+    <div class="brand-text">
+      <h1>Corrugated CAD Studio</h1>
+      <span>FEFCO 0201 RSC • 1:1 Scale Precision</span>
+    </div>
+  </div>
+
+  <div class="mode-switch">
+    <button class="mode-btn active" id="tab-2d" onclick="switchMode('2d')">📐 2D KLD (Lines Only)</button>
+    <button class="mode-btn" id="tab-3d" onclick="switchMode('3d')">🧊 3D Fold Preview</button>
+  </div>
+
+  <div class="actions">
+    <button class="btn" onclick="fitView()">🎯 Fit View</button>
+    <button class="btn" onclick="exportSVG()">⬇ SVG</button>
+    <button class="btn btn-dxf" onclick="exportDXF()">⬇ 1:1 DXF</button>
+    <button class="btn btn-pdf" onclick="exportPDF()">⬇ 1:1 PDF</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside>
+    <div class="card">
+      <div class="card-head">
+        <h3>Box Dimensions (mm)</h3>
+        <span class="pill">Outside Dims</span>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Length (L) — 1st</label>
+          <input type="number" id="dimL" value="409" step="0.5" min="20" oninput="onParamChange()">
+        </div>
+        <div class="field">
+          <label>Width (W) — Side</label>
+          <input type="number" id="dimW" value="229" step="0.5" min="20" oninput="onWidthInput()">
+        </div>
+        <div class="field">
+          <label>Height (H)</label>
+          <input type="number" id="dimH" value="242" step="0.5" min="20" oninput="onParamChange()">
+        </div>
+        <div class="field">
+          <label>Glue Flap (on L)</label>
+          <input type="number" id="dimGlue" value="35" step="0.5" min="10" oninput="onParamChange()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Flap Sizes (mm)</h3>
+        <span class="pill">Editable</span>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="autoFlap" checked onchange="onAutoFlapToggle()">
+        <span>Auto Center-Meet (Width ÷ 2)</span>
+      </label>
+      <div class="grid-2">
+        <div class="field">
+          <label>Top Flap (mm)</label>
+          <input type="number" id="dimTopFlap" value="114.5" step="0.5" min="0" oninput="onCustomFlapInput()">
+        </div>
+        <div class="field">
+          <label>Bottom Flap (mm)</label>
+          <input type="number" id="dimBotFlap" value="114.5" step="0.5" min="0" oninput="onCustomFlapInput()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Flute &amp; Slot Allowances</h3>
+        <span class="pill">3-Ply A-Flute</span>
+      </div>
+      <div class="field">
+        <label>Board Flute Preset</label>
+        <select id="flutePreset" onchange="applyFlutePreset()">
+          <option value="5" selected>3-Ply A-Flute (5.0 mm)</option>
+          <option value="4">3-Ply C-Flute (4.0 mm)</option>
+          <option value="3">3-Ply B-Flute (3.0 mm)</option>
+          <option value="7">5-Ply AB-Flute (7.0 mm)</option>
+          <option value="custom">Custom Thickness</option>
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Flute (t) mm</label>
+          <input type="number" id="fluteT" value="5" step="0.5" min="1" oninput="onParamChange()">
+        </div>
+        <div class="field">
+          <label>Slot Width (mm)</label>
+          <input type="number" id="slotW" value="5" step="0.5" min="1" oninput="onParamChange()">
+        </div>
+        <div class="field">
+          <label>Glue Notch (mm)</label>
+          <input type="number" id="glueNotch" value="2.5" step="0.5" min="0" oninput="onParamChange()">
+        </div>
+        <div class="field">
+          <label>Glue Bevel (mm)</label>
+          <input type="number" id="glueBevel" value="5" step="0.5" min="0" oninput="onParamChange()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Export Settings</h3>
+      </div>
+      <div class="field">
+        <label>PDF / DXF File Name</label>
+        <input type="text" id="fileName" value="Areal 500g Bottle 405X225X237 ID">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>CAD Specification</h3>
+      </div>
+      <div class="kpi-grid" id="kpis"></div>
+      <div class="legend">
+        <div class="legend-row">
+          <span class="line-swatch" style="background:#000000;"></span>
+          <span>Cut &amp; Slot Lines (Solid Black)</span>
+        </div>
+        <div class="legend-row">
+          <span class="line-swatch" style="background:#ff0000;"></span>
+          <span>Crease Lines (Solid Red)</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div id="view-2d"></div>
+    <div id="view-3d"></div>
+
+    <div class="hud-bar" id="hud-2d">
+      <span>Scroll: Zoom • Drag: Pan • KLD Output: Strictly Lines Only</span>
+    </div>
+    <div class="hud-bar" id="hud-3d" style="display:none;">
+      <button class="btn" style="padding:4px 10px;" onclick="animate3DFold()">▶ Fold</button>
+      <span>Fold:</span>
+      <input type="range" id="foldSlider" min="0" max="1" step="0.005" value="1" oninput="setFold(this.value)">
+      <span id="foldPct">100%</span>
+    </div>
+  </main>
+</div>
+
+<script>
+  const view2d = document.getElementById('view-2d');
+  const view3d = document.getElementById('view-3d');
+  let activeMode = '2d';
+  let cam = { cx: 655.5, cy: 235.5, pxPerMm: 0.6 };
+  let dragging = false, startPt = { x: 0, y: 0 };
+
+  function syncFlapsToWidth() {
+    const W = parseFloat(document.getElementById('dimW').value) || 229;
+    const half = Number((W / 2).toFixed(2));
+    document.getElementById('dimTopFlap').value = half;
+    document.getElementById('dimBotFlap').value = half;
+  }
+
+  function onWidthInput() {
+    if (document.getElementById('autoFlap').checked) syncFlapsToWidth();
+    onParamChange();
+  }
+
+  function onAutoFlapToggle() {
+    if (document.getElementById('autoFlap').checked) {
+      syncFlapsToWidth();
+      onParamChange();
+    }
+  }
+
+  function onCustomFlapInput() {
+    document.getElementById('autoFlap').checked = false;
+    onParamChange();
+  }
+
+  function getGeometry() {
+    const L = parseFloat(document.getElementById('dimL').value) || 409;
+    const W = parseFloat(document.getElementById('dimW').value) || 229;
+    const H = parseFloat(document.getElementById('dimH').value) || 242;
+    const G = parseFloat(document.getElementById('dimGlue').value) || 35;
+    const t = parseFloat(document.getElementById('fluteT').value) || 5;
+    const s = parseFloat(document.getElementById('slotW').value) || t;
+    const notch = parseFloat(document.getElementById('glueNotch').value);
+    const bevel = parseFloat(document.getElementById('glueBevel').value);
+
+    const rawTop = parseFloat(document.getElementById('dimTopFlap').value);
+    const rawBot = parseFloat(document.getElementById('dimBotFlap').value);
+    const topFlapH = isNaN(rawTop) ? W / 2 : Math.max(0, rawTop);
+    const botFlapH = isNaN(rawBot) ? W / 2 : Math.max(0, rawBot);
+
+    const gNotch = isNaN(notch) ? s / 2 : notch;
+    const gBevel = isNaN(bevel) ? t : bevel;
+    const hs = s / 2;
+
+    // Panel Sequence: [Glue G] | [Length L] | [Width W] | [Length L] | [Width W]
+    const x0 = 0;
+    const x1 = G;
+    const x2 = x1 + L;
+    const x3 = x2 + W;
+    const x4 = x3 + L;
+    const x5 = x4 + W;
+
+    const y0 = 0;
+    const y1 = botFlapH;
+    const y2 = y1 + H;
+    const y3 = y2 + topFlapH;
+
+    const cutPath = [
+      [x1, y1],
+      [x0, y1 + gBevel],
+      [x0, y2 - gBevel],
+      [x1, y2],
+      [x1 + gNotch, y2],
+      [x1 + gNotch, y3],
+      [x2 - hs, y3],
+      [x2 - hs, y2],
+      [x2 + hs, y2],
+      [x2 + hs, y3],
+      [x3 - hs, y3],
+      [x3 - hs, y2],
+      [x3 + hs, y2],
+      [x3 + hs, y3],
+      [x4 - hs, y3],
+      [x4 - hs, y2],
+      [x4 + hs, y2],
+      [x4 + hs, y3],
+      [x5, y3],
+      [x5, y0],
+      [x4 + hs, y0],
+      [x4 + hs, y1],
+      [x4 - hs, y1],
+      [x4 - hs, y0],
+      [x3 + hs, y0],
+      [x3 + hs, y1],
+      [x3 - hs, y1],
+      [x3 - hs, y0],
+      [x2 + hs, y0],
+      [x2 + hs, y1],
+      [x2 - hs, y1],
+      [x2 - hs, y0],
+      [x1 + gNotch, y0],
+      [x1 + gNotch, y1]
+    ];
+
+    const cutLines = [];
+    for (let i = 0; i < cutPath.length; i++) {
+      const a = cutPath[i];
+      const b = cutPath[(i + 1) % cutPath.length];
+      cutLines.push([a[0], a[1], b[0], b[1]]);
+    }
+
+    const creaseLines = [
+      [x1, y1, x1, y2],
+      [x2, y1, x2, y2],
+      [x3, y1, x3, y2],
+      [x4, y1, x4, y2],
+      [x1 + gNotch, y2, x2 - hs, y2],
+      [x2 + hs, y2, x3 - hs, y2],
+      [x3 + hs, y2, x4 - hs, y2],
+      [x4 + hs, y2, x5, y2],
+      [x1 + gNotch, y1, x2 - hs, y1],
+      [x2 + hs, y1, x3 - hs, y1],
+      [x3 + hs, y1, x4 - hs, y1],
+      [x4 + hs, y1, x5, y1]
+    ];
+
+    return { L, W, H, G, t, s, topFlapH, botFlapH, totalW: x5, totalH: y3, cutPath, cutLines, creaseLines };
+  }
+
+  function applyFlutePreset() {
+    const val = document.getElementById('flutePreset').value;
+    if (val !== 'custom') {
+      const t = parseFloat(val);
+      document.getElementById('fluteT').value = t;
+      document.getElementById('slotW').value = t;
+      document.getElementById('glueNotch').value = (t / 2).toFixed(1);
+      document.getElementById('glueBevel').value = t;
+      onParamChange();
+    }
+  }
+
+  function onParamChange() {
+    update2D();
+    if (activeMode === '3d') rebuild3DBox();
+  }
+
+  function fitView() {
+    if (activeMode === '2d') {
+      const g = getGeometry();
+      const rect = view2d.getBoundingClientRect();
+      const padPx = 42;
+      const sx = (rect.width - padPx * 2) / g.totalW;
+      const sy = (rect.height - padPx * 2) / g.totalH;
+      cam.pxPerMm = Math.max(0.05, Math.min(sx, sy));
+      cam.cx = g.totalW / 2;
+      cam.cy = g.totalH / 2;
+      update2D();
+    } else if (typeof reset3DCam === 'function') {
+      reset3DCam();
+    }
+  }
+
+  function update2D() {
+    const g = getGeometry();
+    const areaSqM = (g.totalW * g.totalH) / 1e6;
+    const areaSqFt = areaSqM * 10.76391;
+
+    document.getElementById('kpis').innerHTML = `
+      <div class="kpi"><div class="k-label">Blank Size</div><div class="k-val">${g.totalW.toFixed(1)} × ${g.totalH.toFixed(1)} mm</div></div>
+      <div class="kpi"><div class="k-label">Flaps (Top / Bot)</div><div class="k-val">${g.topFlapH.toFixed(2)} / ${g.botFlapH.toFixed(2)} mm</div></div>
+      <div class="kpi"><div class="k-label">Sheet Area</div><div class="k-val">${areaSqM.toFixed(3)} m² (${areaSqFt.toFixed(2)} ft²)</div></div>
+      <div class="kpi"><div class="k-label">Panel Order</div><div class="k-val">${g.G} | ${g.L} | ${g.W} | ${g.L} | ${g.W}</div></div>
+    `;
+
+    const rect = view2d.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const vbW = rect.width / cam.pxPerMm;
+    const vbH = rect.height / cam.pxPerMm;
+    const vbX = cam.cx - vbW / 2;
+    const vbY = (g.totalH - cam.cy) - vbH / 2;
+
+    const polyPts = g.cutPath.map(p => `${p[0].toFixed(3)},${(g.totalH - p[1]).toFixed(3)}`).join(' ');
+    const redSegs = g.creaseLines.map(l =>
+      `<line x1="${l[0].toFixed(3)}" y1="${(g.totalH - l[1]).toFixed(3)}" x2="${l[2].toFixed(3)}" y2="${(g.totalH - l[3]).toFixed(3)}"/>`
+    ).join('');
+
+    const strokeW = Math.max(0.55, 1.25 / cam.pxPerMm);
+    view2d.innerHTML = `
+      <svg viewBox="${vbX.toFixed(3)} ${vbY.toFixed(3)} ${vbW.toFixed(3)} ${vbH.toFixed(3)}" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="${polyPts}" fill="none" stroke="#000000" stroke-width="${strokeW.toFixed(3)}" stroke-linejoin="miter"/>
+        <g stroke="#ff0000" stroke-width="${(strokeW * 0.85).toFixed(3)}" fill="none">
+          ${redSegs}
+        </g>
+      </svg>`;
+  }
+
+  view2d.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    cam.pxPerMm = Math.max(0.05, Math.min(15, cam.pxPerMm * factor));
+    update2D();
+  }, { passive: false });
+  view2d.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    startPt = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointerup', () => dragging = false);
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging || activeMode !== '2d') return;
+    cam.cx -= (e.clientX - startPt.x) / cam.pxPerMm;
+    cam.cy += (e.clientY - startPt.y) / cam.pxPerMm;
+    startPt = { x: e.clientX, y: e.clientY };
+    update2D();
+  });
+  window.addEventListener('resize', () => {
+    update2D();
+    if (renderer3d) {
+      camera3d.aspect = view3d.clientWidth / view3d.clientHeight;
+      camera3d.updateProjectionMatrix();
+      renderer3d.setSize(view3d.clientWidth, view3d.clientHeight);
+    }
+  });
+
+  function switchMode(mode) {
+    activeMode = mode;
+    document.getElementById('tab-2d').classList.toggle('active', mode === '2d');
+    document.getElementById('tab-3d').classList.toggle('active', mode === '3d');
+    view2d.style.display = mode === '2d' ? 'block' : 'none';
+    view3d.style.display = mode === '3d' ? 'block' : 'none';
+    document.getElementById('hud-2d').style.display = mode === '2d' ? 'flex' : 'none';
+    document.getElementById('hud-3d').style.display = mode === '3d' ? 'flex' : 'none';
+    if (mode === '2d') fitView();
+    else init3D();
+  }
+
+  // --- 3D Fold Preview ---
+  let scene3d, camera3d, renderer3d, boxRoot, pivots3d = {}, foldVal = 1.0, anim3dId = null;
+  let sph3d = { r: 6.2, theta: 0.65, phi: 1.12 }, tgt3d = null, drag3d = false, prev3d = { x: 0, y: 0 };
+
+  function init3D() {
+    if (typeof THREE === 'undefined') {
+      view3d.innerHTML = '<div style="color:#cbd5e1;padding:40px;text-align:center;">3D Preview requires an internet connection to load Three.js. 2D KLD, PDF &amp; DXF work 100% offline.</div>';
+      return;
+    }
+    if (!renderer3d) {
+      scene3d = new THREE.Scene();
+      camera3d = new THREE.PerspectiveCamera(40, view3d.clientWidth / view3d.clientHeight, 0.05, 100);
+      renderer3d = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer3d.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer3d.setSize(view3d.clientWidth, view3d.clientHeight);
+      renderer3d.shadowMap.enabled = true;
+      view3d.appendChild(renderer3d.domElement);
+
+      scene3d.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.9));
+      const dl = new THREE.DirectionalLight(0xffffff, 0.95);
+      dl.position.set(4, 7, 5);
+      dl.castShadow = true;
+      scene3d.add(dl);
+      scene3d.add(new THREE.GridHelper(12, 24, 0x475569, 0x1e293b));
+
+      tgt3d = new THREE.Vector3(0, 1.2, 0);
+      renderer3d.domElement.addEventListener('pointerdown', (e) => { drag3d = true; prev3d = { x: e.clientX, y: e.clientY }; });
+      window.addEventListener('pointerup', () => drag3d = false);
+      window.addEventListener('pointermove', (e) => {
+        if (!drag3d || activeMode !== '3d') return;
+        sph3d.theta -= (e.clientX - prev3d.x) * 0.008;
+        sph3d.phi = Math.max(0.1, Math.min(Math.PI - 0.1, sph3d.phi - (e.clientY - prev3d.y) * 0.008));
+        prev3d = { x: e.clientX, y: e.clientY };
+        update3DCam();
+      });
+      renderer3d.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        sph3d.r = Math.max(2, Math.min(16, sph3d.r * (1 + e.deltaY * 0.001)));
+        update3DCam();
+      }, { passive: false });
+
+      (function loop() {
+        requestAnimationFrame(loop);
+        if (activeMode === '3d') renderer3d.render(scene3d, camera3d);
+      })();
+    }
+    rebuild3DBox();
+  }
+
+  function update3DCam() {
+    if (!camera3d || !tgt3d) return;
+    camera3d.position.set(
+      tgt3d.x + sph3d.r * Math.sin(sph3d.phi) * Math.sin(sph3d.theta),
+      tgt3d.y + sph3d.r * Math.cos(sph3d.phi),
+      tgt3d.z + sph3d.r * Math.sin(sph3d.phi) * Math.cos(sph3d.theta)
+    );
+    camera3d.lookAt(tgt3d);
+  }
+  function reset3DCam() { sph3d = { r: 6.2, theta: 0.65, phi: 1.12 }; update3DCam(); }
+
+  function makeKraftPanel(w, h, outMat, inMat) {
+    const grp = new THREE.Group();
+    if (w <= 0 || h <= 0) return grp;
+    const m1 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), outMat);
+    m1.rotation.x = -Math.PI / 2; m1.position.y = 0.004; m1.castShadow = true;
+    const m2 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), inMat);
+    m2.rotation.x = Math.PI / 2; m2.position.y = -0.004;
+    grp.add(m1, m2);
+    return grp;
+  }
+
+  function rebuild3DBox() {
+    if (!scene3d) return;
+    if (boxRoot) scene3d.remove(boxRoot);
+    boxRoot = new THREE.Group();
+    scene3d.add(boxRoot);
+
+    const g = getGeometry();
+    const L = g.L / 100, W = g.W / 100, H = g.H / 100, G = g.G / 100;
+    const Ft = g.topFlapH / 100, Fb = g.botFlapH / 100;
+    const outMat = new THREE.MeshStandardMaterial({ color: 0xc89d6c, roughness: 0.88 });
+    const inMat = new THREE.MeshStandardMaterial({ color: 0xb08454, roughness: 0.92 });
+
+    const grp = new THREE.Group();
+    boxRoot.add(grp);
+
+    grp.add(makeKraftPanel(L, H, outMat, inMat));
+
+    const glueP = new THREE.Group(); glueP.position.set(-L / 2, 0, 0);
+    const glueM = makeKraftPanel(G, H - 0.06, outMat, inMat); glueM.position.set(-G / 2, 0, 0);
+    glueP.add(glueM); grp.add(glueP);
+
+    const l1Top = new THREE.Group(); l1Top.position.set(0, 0, -H / 2);
+    const l1TopM = makeKraftPanel(L - 0.04, Ft, outMat, inMat); l1TopM.position.set(0, 0, -Ft / 2);
+    l1Top.add(l1TopM); grp.add(l1Top);
+
+    const l1Bot = new THREE.Group(); l1Bot.position.set(0, 0, H / 2);
+    const l1BotM = makeKraftPanel(L - 0.04, Fb, outMat, inMat); l1BotM.position.set(0, 0, Fb / 2);
+    l1Bot.add(l1BotM); grp.add(l1Bot);
+
+    const w1P = new THREE.Group(); w1P.position.set(L / 2, 0, 0);
+    const w1M = makeKraftPanel(W, H, outMat, inMat); w1M.position.set(W / 2, 0, 0);
+    w1P.add(w1M); grp.add(w1P);
+
+    const w1Top = new THREE.Group(); w1Top.position.set(W / 2, 0, -H / 2);
+    const w1TopM = makeKraftPanel(W - 0.04, Ft, outMat, inMat); w1TopM.position.set(0, 0, -Ft / 2);
+    w1Top.add(w1TopM); w1P.add(w1Top);
+
+    const w1Bot = new THREE.Group(); w1Bot.position.set(W / 2, 0, H / 2);
+    const w1BotM = makeKraftPanel(W - 0.04, Fb, outMat, inMat); w1BotM.position.set(0, 0, Fb / 2);
+    w1Bot.add(w1BotM); w1P.add(w1Bot);
+
+    const l2P = new THREE.Group(); l2P.position.set(W, 0, 0);
+    const l2M = makeKraftPanel(L, H, outMat, inMat); l2M.position.set(L / 2, 0, 0);
+    l2P.add(l2M); w1P.add(l2P);
+
+    const l2Top = new THREE.Group(); l2Top.position.set(L / 2, 0, -H / 2);
+    const l2TopM = makeKraftPanel(L - 0.04, Ft, outMat, inMat); l2TopM.position.set(0, 0, -Ft / 2);
+    l2Top.add(l2TopM); l2P.add(l2Top);
+
+    const l2Bot = new THREE.Group(); l2Bot.position.set(L / 2, 0, H / 2);
+    const l2BotM = makeKraftPanel(L - 0.04, Fb, outMat, inMat); l2BotM.position.set(0, 0, Fb / 2);
+    l2Bot.add(l2BotM); l2P.add(l2Bot);
+
+    const w2P = new THREE.Group(); w2P.position.set(L, 0, 0);
+    const w2M = makeKraftPanel(W, H, outMat, inMat); w2M.position.set(W / 2, 0, 0);
+    w2P.add(w2M); l2P.add(w2P);
+
+    const w2Top = new THREE.Group(); w2Top.position.set(W / 2, 0, -H / 2);
+    const w2TopM = makeKraftPanel(W - 0.04, Ft, outMat, inMat); w2TopM.position.set(0, 0, -Ft / 2);
+    w2Top.add(w2TopM); w2P.add(w2Top);
+
+    const w2Bot = new THREE.Group(); w2Bot.position.set(W / 2, 0, H / 2);
+    const w2BotM = makeKraftPanel(W - 0.04, Fb, outMat, inMat); w2BotM.position.set(0, 0, Fb / 2);
+    w2Bot.add(w2BotM); w2P.add(w2Bot);
+
+    pivots3d = { grp, L, W, H, glueP, w1P, l2P, w2P, w1Top, w1Bot, w2Top, w2Bot, l1Top, l1Bot, l2Top, l2Bot };
+    setFold(foldVal);
+  }
+
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+  function setFold(v) {
+    foldVal = parseFloat(v);
+    document.getElementById('foldPct').textContent = Math.round(foldVal * 100) + '%';
+    if (!pivots3d.grp) return;
+
+    const tWall = clamp01(foldVal / 0.55);
+    const tIn = clamp01((foldVal - 0.45) / 0.3);
+    const tOut = clamp01((foldVal - 0.7) / 0.3);
+    const tTilt = clamp01(foldVal * 1.15);
+
+    pivots3d.glueP.rotation.z = (Math.PI / 2) * tWall;
+    pivots3d.w1P.rotation.z = -(Math.PI / 2) * tWall;
+    pivots3d.l2P.rotation.z = -(Math.PI / 2) * tWall;
+    pivots3d.w2P.rotation.z = -(Math.PI / 2) * tWall;
+
+    pivots3d.w1Top.rotation.x = -(Math.PI / 2) * tIn;
+    pivots3d.w1Bot.rotation.x = (Math.PI / 2) * tIn;
+    pivots3d.w2Top.rotation.x = -(Math.PI / 2) * tIn;
+    pivots3d.w2Bot.rotation.x = (Math.PI / 2) * tIn;
+
+    pivots3d.l1Top.rotation.x = -(Math.PI / 2) * tOut;
+    pivots3d.l1Bot.rotation.x = (Math.PI / 2) * tOut;
+    pivots3d.l2Top.rotation.x = -(Math.PI / 2) * tOut;
+    pivots3d.l2Bot.rotation.x = (Math.PI / 2) * tOut;
+
+    pivots3d.grp.rotation.x = tTilt * (Math.PI / 2);
+    pivots3d.grp.position.y = 0.02 + tTilt * (pivots3d.H / 2 - 0.02);
+    pivots3d.grp.position.z = tTilt * (pivots3d.W / 2);
+
+    if (tgt3d) {
+      tgt3d.set(0, tTilt * (pivots3d.H / 2), 0);
+      update3DCam();
+    }
+  }
+
+  function animate3DFold() {
+    if (anim3dId) cancelAnimationFrame(anim3dId);
+    let t = foldVal > 0.95 ? 0 : foldVal;
+    const step = () => {
+      t = Math.min(1, t + 0.012);
+      document.getElementById('foldSlider').value = t;
+      setFold(t);
+      if (t < 1) anim3dId = requestAnimationFrame(step);
+    };
+    anim3dId = requestAnimationFrame(step);
+  }
+
+  // --- 1:1 Pure Vector PDF Export (Lines Only, Zero Text) ---
+  function exportPDF() {
+    const g = getGeometry();
+    const MM_TO_PT = 72 / 25.4;
+    const marginMM = 10;
+    const pageW = (g.totalW + marginMM * 2) * MM_TO_PT;
+    const pageH = (g.totalH + marginMM * 2) * MM_TO_PT;
+
+    const toPtX = (mm) => ((mm + marginMM) * MM_TO_PT).toFixed(4);
+    const toPtY = (mm) => ((mm + marginMM) * MM_TO_PT).toFixed(4);
+
+    let stream = '1 J 1 j\n';
+    stream += `${(0.25 * MM_TO_PT).toFixed(4)} w\n`;
+
+    stream += '0 0 0 RG\n';
+    g.cutPath.forEach((p, idx) => {
+      stream += `${toPtX(p[0])} ${toPtY(p[1])} ${idx === 0 ? 'm' : 'l'}\n`;
+    });
+    stream += 'h S\n';
+
+    stream += '1 0 0 RG\n';
+    g.creaseLines.forEach((l) => {
+      stream += `${toPtX(l[0])} ${toPtY(l[1])} m ${toPtX(l[2])} ${toPtY(l[3])} l S\n`;
+    });
+
+    const enc = new TextEncoder();
+    const objects = [
+      '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+      '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+      `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(4)} ${pageH.toFixed(4)}] /Contents 4 0 R >>\nendobj\n`,
+      `4 0 obj\n<< /Length ${enc.encode(stream).length} >>\nstream\n${stream}endstream\nendobj\n`
+    ];
+
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    objects.forEach((obj) => {
+      offsets.push(enc.encode(pdf).length);
+      pdf += obj;
+    });
+
+    const xrefOffset = enc.encode(pdf).length;
+    pdf += `xref\n0 ${objects.length + 1}\n`;
+    pdf += '0000000000 65535 f \n';
+    for (let i = 1; i <= objects.length; i++) {
+      pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+    }
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+    const baseName = (document.getElementById('fileName').value || 'dieline').trim();
+    const blob = new Blob([enc.encode(pdf)], { type: 'application/pdf' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = baseName.toLowerCase().endsWith('.pdf') ? baseName : `${baseName}.pdf`;
+    a.click();
+  }
+
+  // --- 1:1 Strict AutoCAD R12 DXF Export (Lines Only, Millimeters) ---
+  function exportDXF() {
+    const g = getGeometry();
+    const lines = [];
+    const add = (...items) => items.forEach(v => lines.push(v));
+
+    add(
+      '0', 'SECTION', '2', 'HEADER',
+      '9', '$ACADVER', '1', 'AC1009',
+      '9', '$EXTMIN', '10', '0.0', '20', '0.0', '30', '0.0',
+      '9', '$EXTMAX', '10', g.totalW.toFixed(4), '20', g.totalH.toFixed(4), '30', '0.0',
+      '0', 'ENDSEC'
+    );
+    add(
+      '0', 'SECTION', '2', 'TABLES',
+      '0', 'TABLE', '2', 'LTYPE', '70', '1',
+      '0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0.0',
+      '0', 'ENDTAB',
+      '0', 'TABLE', '2', 'LAYER', '70', '2',
+      '0', 'LAYER', '2', 'CUT', '70', '0', '62', '7', '6', 'CONTINUOUS',
+      '0', 'LAYER', '2', 'CREASE', '70', '0', '62', '1', '6', 'CONTINUOUS',
+      '0', 'ENDTAB',
+      '0', 'ENDSEC'
+    );
+    add('0', 'SECTION', '2', 'ENTITIES');
+
+    g.cutLines.forEach((l) => {
+      add('0', 'LINE', '8', 'CUT', '6', 'CONTINUOUS', '62', '7',
+        '10', l[0].toFixed(4), '20', l[1].toFixed(4), '30', '0.0',
+        '11', l[2].toFixed(4), '21', l[3].toFixed(4), '31', '0.0');
+    });
+    g.creaseLines.forEach((l) => {
+      add('0', 'LINE', '8', 'CREASE', '6', 'CONTINUOUS', '62', '1',
+        '10', l[0].toFixed(4), '20', l[1].toFixed(4), '30', '0.0',
+        '11', l[2].toFixed(4), '21', l[3].toFixed(4), '31', '0.0');
+    });
+    add('0', 'ENDSEC', '0', 'EOF');
+
+    const baseName = (document.getElementById('fileName').value || 'dieline').trim().replace(/\.pdf$/i, '');
+    const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'application/dxf' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = baseName.toLowerCase().endsWith('.dxf') ? baseName : `${baseName}.dxf`;
+    a.click();
+  }
+
+  // --- 1:1 SVG Export (Lines Only) ---
+  function exportSVG() {
+    const g = getGeometry();
+    const polyPts = g.cutPath.map(p => `${p[0].toFixed(4)},${(g.totalH - p[1]).toFixed(4)}`).join(' ');
+    const redSegs = g.creaseLines.map(l =>
+      `<line x1="${l[0].toFixed(4)}" y1="${(g.totalH - l[1]).toFixed(4)}" x2="${l[2].toFixed(4)}" y2="${(g.totalH - l[3]).toFixed(4)}"/>`
+    ).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${g.totalW.toFixed(4)}mm" height="${g.totalH.toFixed(4)}mm" viewBox="0 0 ${g.totalW.toFixed(4)} ${g.totalH.toFixed(4)}"><polygon points="${polyPts}" fill="none" stroke="#000000" stroke-width="0.25"/><g stroke="#ff0000" stroke-width="0.25" fill="none">${redSegs}</g></svg>`;
+    const baseName = (document.getElementById('fileName').value || 'dieline').trim().replace(/\.(pdf|dxf)$/i, '');
+    const blob = new Blob([svg], { type: 'image/svg+xml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${baseName}.svg`;
+    a.click();
+  }
+
+  fitView();
+</script>
+</body>
+</html>
